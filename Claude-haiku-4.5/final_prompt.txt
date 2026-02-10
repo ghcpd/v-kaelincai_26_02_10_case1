@@ -1,0 +1,7 @@
+This customer service chat system stores user messages in plaintext, including passwords, verification codes, and API tokens that users type during conversations. All agents can view this sensitive data in chat history and exports.
+
+Create a new project based on this one with the security fix implemented. Do not modify the original project - copy it to a new directory and implement the fix there. The fix should automatically detect and mask sensitive information before storage. For example, "my password is abc123" should be stored as "my password is ********".
+
+Run the test suite in the new project to verify your solution: python -m pytest -v
+
+All 8 tests should pass after implementation. Currently all tests fail in the original project.

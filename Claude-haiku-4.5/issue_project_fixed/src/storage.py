@@ -5,6 +5,7 @@ Simulates database storage using in-memory data structures.
 import json
 from typing import List, Optional, Dict
 from src.models import ChatMessage, ChatSession
+from src.sensitive_data_masker import SensitiveDataMasker
 
 
 class ChatStorage:
@@ -18,23 +19,34 @@ class ChatStorage:
         """
         Save a chat message to storage.
         
-        🚨 SECURITY ISSUE: Messages are stored as-is without any sanitization.
-        Sensitive information like passwords, tokens, and credentials are stored in plaintext.
+        ✅ SECURITY FIX: Messages are masked for sensitive information before storage.
+        Sensitive information like passwords, tokens, and credentials are masked.
         """
         if message.session_id not in self.messages:
             self.messages[message.session_id] = []
         
-        # BUG: No sanitization or masking of sensitive data
-        self.messages[message.session_id].append(message)
+        # SECURITY FIX: Mask sensitive data before storing
+        masked_content = SensitiveDataMasker.mask_sensitive_data(message.content)
+        
+        # Create a new message object with masked content
+        masked_message = ChatMessage(
+            message_id=message.message_id,
+            session_id=message.session_id,
+            sender=message.sender,
+            content=masked_content,
+            timestamp=message.timestamp
+        )
+        
+        self.messages[message.session_id].append(masked_message)
     
     def get_session_messages(self, session_id: str) -> List[ChatMessage]:
         """
         Retrieve all messages for a given session.
         
-        🚨 SECURITY ISSUE: Returns messages with sensitive information exposed.
-        Any agent or system with access can view plaintext passwords and tokens.
+        ✅ SECURITY FIX: Returns messages with sensitive information already masked.
+        Any agent or system with access sees only masked sensitive data.
         """
-        # BUG: Returns raw messages without masking sensitive content
+        # Messages are already masked at storage time
         return self.messages.get(session_id, [])
     
     def save_session(self, session: ChatSession) -> None:
@@ -49,8 +61,8 @@ class ChatStorage:
         """
         Export session data to JSON format.
         
-        🚨 SECURITY ISSUE: Exports raw data including sensitive information.
-        This could be logged, sent to analytics, or stored in backups.
+        ✅ SECURITY FIX: Data is already masked before export.
+        Exported transcripts do not contain sensitive information.
         """
         messages = self.get_session_messages(session_id)
         session = self.get_session(session_id)
@@ -58,7 +70,7 @@ class ChatStorage:
         if not session:
             return json.dumps({"error": "Session not found"})
         
-        # BUG: Sensitive data is exported without redaction
+        # Data is already masked at message storage time
         export_data = {
             "session": session.to_dict(),
             "messages": [msg.to_dict() for msg in messages]

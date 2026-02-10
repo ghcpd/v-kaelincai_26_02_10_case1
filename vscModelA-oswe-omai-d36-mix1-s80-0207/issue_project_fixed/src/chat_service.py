@@ -58,11 +58,13 @@ class CustomerServiceChatService:
         # - "token:", "api key:", "secret:", etc.
         # - Credit card numbers, SSN, etc.
         
+        # Mask sensitive data before creating message object
+        masked_content = self.storage.mask_sensitive_data(content) if hasattr(self.storage, 'mask_sensitive_data') else content
         message = ChatMessage(
             message_id=message_id,
             session_id=session_id,
             sender=sender,
-            content=content,  # BUG: Raw content stored without masking
+            content=masked_content,  # store masked content
             timestamp=datetime.now().isoformat()
         )
         

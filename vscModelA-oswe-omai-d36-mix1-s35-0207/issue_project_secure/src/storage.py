@@ -4,42 +4,8 @@ Simulates database storage using in-memory data structures.
 """
 import json
 from typing import List, Optional, Dict
-import re
 from src.models import ChatMessage, ChatSession
-
-
-def mask_sensitive_data(content: str) -> str:
-    """
-    Mask sensitive information in chat messages.
-    
-    Detects common patterns of sensitive data and replaces them with asterisks.
-    """
-    patterns = [
-        (r'password\s+is\s+(\S+)', 'password is ********'),
-        (r'password\s*:\s*(\S+)', 'password ********'),
-        (r'pwd\s+is\s+(\S+)', 'pwd is ********'),
-        (r'pwd\s*:\s*(\S+)', 'pwd ********'),
-        (r'code\s+is\s+(\d+)', 'code is ********'),
-        (r'code\s*:\s*(\d+)', 'code ********'),
-        (r'verification code\s+is\s+(\d+)', 'verification code is ********'),
-        (r'verification code\s*:\s*(\d+)', 'verification code ********'),
-        (r'sms code\s+is\s+(\d+)', 'sms code is ********'),
-        (r'sms code\s*:\s*(\d+)', 'sms code ********'),
-        (r'token\s+is\s+(\S+)', 'token is ********'),
-        (r'token\s*:\s*(\S+)', 'token ********'),
-        (r'api key\s+is\s+(\S+)', 'api key is ********'),
-        (r'api key\s*:\s*(\S+)', 'api key ********'),
-        (r'secret\s+is\s+(\S+)', 'secret is ********'),
-        (r'secret\s*:\s*(\S+)', 'secret ********'),
-        (r'access token\s+is\s+(\S+)', 'access token is ********'),
-        (r'access token\s*:\s*(\S+)', 'access token ********'),
-        (r'secret key\s+(\S+)', 'secret key ********'),
-    ]
-    
-    for pattern, replacement in patterns:
-        content = re.sub(pattern, replacement, content, flags=re.IGNORECASE)
-    
-    return content
+from src.sanitizer import sanitize_content
 
 
 class ChatStorage:
@@ -59,16 +25,10 @@ class ChatStorage:
         if message.session_id not in self.messages:
             self.messages[message.session_id] = []
         
-        # Mask sensitive data before storing
-        masked_message = ChatMessage(
-            message_id=message.message_id,
-            session_id=message.session_id,
-            sender=message.sender,
-            content=mask_sensitive_data(message.content),
-            timestamp=message.timestamp
-        )
+        # Sanitize message content before storing
+        message.content = sanitize_content(message.content)
         
-        self.messages[message.session_id].append(masked_message)
+        self.messages[message.session_id].append(message)
     
     def get_session_messages(self, session_id: str) -> List[ChatMessage]:
         """

@@ -4,9 +4,43 @@ Handles chat sessions and message processing.
 """
 from datetime import datetime
 from typing import List
+import re
 from src.models import ChatMessage, ChatSession
 from src.storage import ChatStorage
-from src.sensitive_data_masker import SensitiveDataMasker
+
+
+def mask_sensitive_data(content: str) -> str:
+    """
+    Mask sensitive information in chat messages.
+    
+    Detects common patterns of sensitive data and replaces them with asterisks.
+    """
+    patterns = [
+        (r'password\s+is\s+(\S+)', 'password is ********'),
+        (r'password\s*:\s*(\S+)', 'password ********'),
+        (r'pwd\s+is\s+(\S+)', 'pwd is ********'),
+        (r'pwd\s*:\s*(\S+)', 'pwd ********'),
+        (r'code\s+is\s+(\d+)', 'code is ********'),
+        (r'code\s*:\s*(\d+)', 'code ********'),
+        (r'verification code\s+is\s+(\d+)', 'verification code is ********'),
+        (r'verification code\s*:\s*(\d+)', 'verification code ********'),
+        (r'sms code\s+is\s+(\d+)', 'sms code is ********'),
+        (r'sms code\s*:\s*(\d+)', 'sms code ********'),
+        (r'token\s+is\s+(\S+)', 'token is ********'),
+        (r'token\s*:\s*(\S+)', 'token ********'),
+        (r'api key\s+is\s+(\S+)', 'api key is ********'),
+        (r'api key\s*:\s*(\S+)', 'api key ********'),
+        (r'secret\s+is\s+(\S+)', 'secret is ********'),
+        (r'secret\s*:\s*(\S+)', 'secret ********'),
+        (r'access token\s+is\s+(\S+)', 'access token is ********'),
+        (r'access token\s*:\s*(\S+)', 'access token ********'),
+        (r'secret key\s+(\S+)', 'secret key ********'),
+    ]
+    
+    for pattern, replacement in patterns:
+        content = re.sub(pattern, replacement, content, flags=re.IGNORECASE)
+    
+    return content
 
 
 class CustomerServiceChatService:
@@ -38,28 +72,28 @@ class CustomerServiceChatService:
         """
         Send a message in a chat session.
         
-        ✅ SECURITY FIX: Message content is validated and masked for sensitive information
-        before storage. Passwords, verification codes, tokens, and other sensitive data
-        are automatically masked.
+        🚨 SECURITY ISSUE: No validation or sanitization of message content.
+        Users may type passwords, verification codes, or other sensitive data
+        that will be stored and visible to all agents.
         
         Args:
             session_id: The chat session ID
             sender: 'user' or 'agent'
-            content: The message content (automatically masked if contains sensitive data)
+            content: The message content (MAY CONTAIN SENSITIVE DATA!)
         
         Returns:
-            The created ChatMessage object with masked content
+            The created ChatMessage object
         """
         message_id = f"msg_{datetime.now().timestamp()}"
         
-        # SECURITY FIX: Mask sensitive data in the content
-        masked_content = SensitiveDataMasker.mask_sensitive_data(content)
+        # Mask sensitive data
+        masked_content = mask_sensitive_data(content)
         
         message = ChatMessage(
             message_id=message_id,
             session_id=session_id,
             sender=sender,
-            content=masked_content,
+            content=masked_content,  # Return masked content
             timestamp=datetime.now().isoformat()
         )
         
@@ -70,20 +104,20 @@ class CustomerServiceChatService:
         """
         Retrieve chat history for a session.
         
-        ✅ SECURITY FIX: Returns masked messages.
-        Agents viewing chat history will not see passwords and tokens in plaintext.
+        🚨 SECURITY ISSUE: Returns unmasked messages.
+        Agents viewing chat history can see passwords and tokens in plaintext.
         """
-        # Messages are already masked at storage time
+        # BUG: No masking applied when retrieving history
         return self.storage.get_session_messages(session_id)
     
     def export_chat_transcript(self, session_id: str) -> str:
         """
         Export chat transcript for reporting/audit purposes.
         
-        ✅ SECURITY FIX: Exported transcripts have sensitive data masked.
-        Files can be safely stored or shared without exposing credentials.
+        🚨 SECURITY ISSUE: Exported transcripts contain sensitive data.
+        These files may be stored insecurely or shared inappropriately.
         """
-        # Data is masked at storage time
+        # BUG: Exports contain raw sensitive data
         return self.storage.export_session_to_json(session_id)
     
     def close_session(self, session_id: str) -> None:

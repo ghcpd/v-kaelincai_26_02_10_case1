@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import List
 from src.models import ChatMessage, ChatSession
 from src.storage import ChatStorage
+from src.sensitive_data_masker import SensitiveDataMasker
 
 
 class CustomerServiceChatService:
@@ -37,32 +38,28 @@ class CustomerServiceChatService:
         """
         Send a message in a chat session.
         
-        🚨 SECURITY ISSUE: No validation or sanitization of message content.
-        Users may type passwords, verification codes, or other sensitive data
-        that will be stored and visible to all agents.
+        ✅ SECURITY FIX: Message content is validated and masked for sensitive information
+        before storage. Passwords, verification codes, tokens, and other sensitive data
+        are automatically masked.
         
         Args:
             session_id: The chat session ID
             sender: 'user' or 'agent'
-            content: The message content (MAY CONTAIN SENSITIVE DATA!)
+            content: The message content (automatically masked if contains sensitive data)
         
         Returns:
-            The created ChatMessage object
+            The created ChatMessage object with masked content
         """
         message_id = f"msg_{datetime.now().timestamp()}"
         
-        # BUG: Message content is not checked for sensitive patterns
-        # Common sensitive patterns that should be masked:
-        # - "password is", "my password:", "pwd:", etc.
-        # - "verification code", "code is", "SMS code", etc.
-        # - "token:", "api key:", "secret:", etc.
-        # - Credit card numbers, SSN, etc.
+        # SECURITY FIX: Mask sensitive data in the content
+        masked_content = SensitiveDataMasker.mask_sensitive_data(content)
         
         message = ChatMessage(
             message_id=message_id,
             session_id=session_id,
             sender=sender,
-            content=content,  # BUG: Raw content stored without masking
+            content=masked_content,
             timestamp=datetime.now().isoformat()
         )
         
@@ -73,20 +70,20 @@ class CustomerServiceChatService:
         """
         Retrieve chat history for a session.
         
-        🚨 SECURITY ISSUE: Returns unmasked messages.
-        Agents viewing chat history can see passwords and tokens in plaintext.
+        ✅ SECURITY FIX: Returns masked messages.
+        Agents viewing chat history will not see passwords and tokens in plaintext.
         """
-        # BUG: No masking applied when retrieving history
+        # Messages are already masked at storage time
         return self.storage.get_session_messages(session_id)
     
     def export_chat_transcript(self, session_id: str) -> str:
         """
         Export chat transcript for reporting/audit purposes.
         
-        🚨 SECURITY ISSUE: Exported transcripts contain sensitive data.
-        These files may be stored insecurely or shared inappropriately.
+        ✅ SECURITY FIX: Exported transcripts have sensitive data masked.
+        Files can be safely stored or shared without exposing credentials.
         """
-        # BUG: Exports contain raw sensitive data
+        # Data is masked at storage time
         return self.storage.export_session_to_json(session_id)
     
     def close_session(self, session_id: str) -> None:

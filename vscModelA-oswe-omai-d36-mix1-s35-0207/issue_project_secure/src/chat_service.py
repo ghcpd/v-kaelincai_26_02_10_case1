@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import List
 from src.models import ChatMessage, ChatSession
 from src.storage import ChatStorage
+from src.sanitizer import sanitize_content
 
 
 class CustomerServiceChatService:
@@ -51,18 +52,14 @@ class CustomerServiceChatService:
         """
         message_id = f"msg_{datetime.now().timestamp()}"
         
-        # BUG: Message content is not checked for sensitive patterns
-        # Common sensitive patterns that should be masked:
-        # - "password is", "my password:", "pwd:", etc.
-        # - "verification code", "code is", "SMS code", etc.
-        # - "token:", "api key:", "secret:", etc.
-        # - Credit card numbers, SSN, etc.
+        # Sanitize content before creating the message
+        sanitized_content = sanitize_content(content)
         
         message = ChatMessage(
             message_id=message_id,
             session_id=session_id,
             sender=sender,
-            content=content,  # BUG: Raw content stored without masking
+            content=sanitized_content,
             timestamp=datetime.now().isoformat()
         )
         

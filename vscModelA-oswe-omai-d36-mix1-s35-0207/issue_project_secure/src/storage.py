@@ -5,6 +5,7 @@ Simulates database storage using in-memory data structures.
 import json
 from typing import List, Optional, Dict
 from src.models import ChatMessage, ChatSession
+from src.sanitizer import sanitize_content
 
 
 class ChatStorage:
@@ -24,7 +25,9 @@ class ChatStorage:
         if message.session_id not in self.messages:
             self.messages[message.session_id] = []
         
-        # BUG: No sanitization or masking of sensitive data
+        # Sanitize message content before storing
+        message.content = sanitize_content(message.content)
+        
         self.messages[message.session_id].append(message)
     
     def get_session_messages(self, session_id: str) -> List[ChatMessage]:

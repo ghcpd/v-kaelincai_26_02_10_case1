@@ -4,8 +4,43 @@ Handles chat sessions and message processing.
 """
 from datetime import datetime
 from typing import List
+import re
 from src.models import ChatMessage, ChatSession
 from src.storage import ChatStorage
+
+
+def mask_sensitive_data(content: str) -> str:
+    """
+    Mask sensitive information in chat messages.
+    
+    Detects common patterns of sensitive data and replaces them with asterisks.
+    """
+    patterns = [
+        (r'password\s+is\s+(\S+)', 'password is ********'),
+        (r'password\s*:\s*(\S+)', 'password ********'),
+        (r'pwd\s+is\s+(\S+)', 'pwd is ********'),
+        (r'pwd\s*:\s*(\S+)', 'pwd ********'),
+        (r'code\s+is\s+(\d+)', 'code is ********'),
+        (r'code\s*:\s*(\d+)', 'code ********'),
+        (r'verification code\s+is\s+(\d+)', 'verification code is ********'),
+        (r'verification code\s*:\s*(\d+)', 'verification code ********'),
+        (r'sms code\s+is\s+(\d+)', 'sms code is ********'),
+        (r'sms code\s*:\s*(\d+)', 'sms code ********'),
+        (r'token\s+is\s+(\S+)', 'token is ********'),
+        (r'token\s*:\s*(\S+)', 'token ********'),
+        (r'api key\s+is\s+(\S+)', 'api key is ********'),
+        (r'api key\s*:\s*(\S+)', 'api key ********'),
+        (r'secret\s+is\s+(\S+)', 'secret is ********'),
+        (r'secret\s*:\s*(\S+)', 'secret ********'),
+        (r'access token\s+is\s+(\S+)', 'access token is ********'),
+        (r'access token\s*:\s*(\S+)', 'access token ********'),
+        (r'secret key\s+(\S+)', 'secret key ********'),
+    ]
+    
+    for pattern, replacement in patterns:
+        content = re.sub(pattern, replacement, content, flags=re.IGNORECASE)
+    
+    return content
 
 
 class CustomerServiceChatService:
@@ -51,18 +86,14 @@ class CustomerServiceChatService:
         """
         message_id = f"msg_{datetime.now().timestamp()}"
         
-        # BUG: Message content is not checked for sensitive patterns
-        # Common sensitive patterns that should be masked:
-        # - "password is", "my password:", "pwd:", etc.
-        # - "verification code", "code is", "SMS code", etc.
-        # - "token:", "api key:", "secret:", etc.
-        # - Credit card numbers, SSN, etc.
+        # Mask sensitive data
+        masked_content = mask_sensitive_data(content)
         
         message = ChatMessage(
             message_id=message_id,
             session_id=session_id,
             sender=sender,
-            content=content,  # BUG: Raw content stored without masking
+            content=masked_content,  # Return masked content
             timestamp=datetime.now().isoformat()
         )
         
